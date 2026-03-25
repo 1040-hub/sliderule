@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>5進位遊戲教具：雙框對齊修正版</title>
+    <style>
+        :root {
+            --board-color: #fef9e7;
+            --ans-blue: #0984e3;
+            --ans-red: #d63031;
+            --rail-black: #1a1a1a;
+        }
+        body { font-family: "Microsoft JhengHei", sans-serif; background: #dfe6e9; text-align: center; margin: 0; padding: 10px; touch-action: none; overflow: hidden; user-select: none; }
+
+        .header-box { background: white; padding: 15px 30px; border-radius: 15px; display: inline-block; box-shadow: 0 4px 15px rgba(0,0,0,0.15); margin-bottom: 10px; border: 3px solid #333; position: relative; z-index: 100;}
+        #quiz-display { font-size: 32px; font-weight: bold; color: #2d3436; margin: 0; line-height: 1.6; }
+        .blue-box-txt { border: 3px solid var(--ans-blue); padding: 0px 8px; border-radius: 5px; color: var(--ans-blue); background: rgba(9, 132, 227, 0.1); }
+        .red-box-txt { border: 3px solid var(--ans-red); padding: 0px 8px; border-radius: 5px; color: var(--ans-red); background: rgba(214, 48, 49, 0.1); }
+
+        .rail-window {
+            position: relative; width: 95vw; max-width: 1100px; height: 320px; background: var(--rail-black);
+            margin: 10px auto; border: 10px solid #000; border-radius: 15px;
+            overflow: hidden; box-shadow: inset 0 0 50px rgba(0,0,0,1);
+            display: flex; align-items: center; z-index: 10;
+        }
+
+        #plank {
+            position: absolute; height: 220px; width: 100%; 
+            background: var(--board-color); border: 2px solid #f1c40f;
+            display: flex; align-items: flex-start; z-index: 5;
+            cursor: grab; left: 0;
+        }
+
+        .unit { 
+            flex: 1; height: 100%; position: relative; 
+            border-right: 1px solid rgba(0,0,0,0.1); 
+            display: flex; flex-direction: column; align-items: center;
+            pointer-events: none;
+            box-sizing: border-box;
+        }
+        .unit:nth-child(even) { background-color: #f9e79f; }
+        .tick { width: 4px; height: 60px; background: #2c3e50; }
+        .label { font-size: calc(10px + 1vw); font-weight: 900; color: #2c3e50; margin-top: 15px; }
+
+        /* 雙框樣式 */
+        .frame {
+            position: absolute; top: 0px; height: 320px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 6px solid white; border-radius: 4px; z-index: 20; cursor: ew-resize;
+            display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5); box-sizing: border-box;
+            /* 預設寬度防止消失 */
+            width: 50px; 
+        }
+        #f-blue { border-color: var(--ans-blue); left: 20%; }
+        #f-red { border-color: var(--ans-red); left: 70%; }
+
+        .arrow { font-size: 36px; line-height: 0.8; }
+        .controls { margin-top: 10px; position: relative; z-index: 100;}
+        button { padding: 12px 35px; font-size: 20px; border-radius: 50px; border: none; cursor: pointer; color: white; font-weight: bold; margin: 5px; transition: 0.2s; box-shadow: 0 4px 0 rgba(0,0,0,0.2); }
+        button:active { transform: translateY(2px); box-shadow: none; }
+
+        /* 遊戲回饋層 */
+        #feedback-layer { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 200; display: flex; justify-content: center; align-items: center; }
+        .big-icon { font-size: 250px; font-weight: bold; position: absolute; opacity: 0; transform: scale(0.5); }
+        .big-icon.show { animation: popAndFade 1.5s forwards; }
+        .correct-icon { color: #00b894; }
+        .wrong-icon { color: #d63031; }
+        @keyframes popAndFade { 0% { opacity:0; transform:scale(0.5); } 20% { opacity:1; transform:scale(1.1); } 80% { opacity:1; } 100% { opacity:0; transform:scale(1.2); } }
+        .particle { position: absolute; font-size: 30px; animation: fly 1.5s ease-out forwards; }
+        @keyframes fly { 0% { transform:translate(0,0); opacity:1; } 100% { transform:translate(var(--dx), var(--dy)); opacity:0; } }
+    </style>
+</head>
+<body>
+
+    <div id="feedback-layer">
+        <div class="big-icon correct-icon" id="icon-o">O</div>
+        <div class="big-icon wrong-icon" id="icon-x">X</div>
+    </div>
+
+    <div class="header-box">
+        <div id="quiz-display">載入中...</div>
+        <div id="msg" style="font-weight: bold; color: #636e72; margin-top: 10px; font-size: 18px;">請依序調整藍框與紅框</div>
+    </div>
+
+    <div class="rail-window" id="window">
+        <div id="plank"></div>
+        <div class="frame" id="f-blue"><div class="arrow" style="color:var(--ans-blue)">▼</div><div class="arrow" style="color:var(--ans-blue)">▲</div></div>
+        <div class="frame" id="f-red"><div class="arrow" style="color:var(--ans-red)">▼</div><div class="arrow" style="color:var(--ans-red)">▲</div></div>
+    </div>
+
+    <div class="controls">
+        <button id="btn-q" style="background: #6c5ce7;" onclick="newChainQuiz()">🔄 重新出題</button>
+        <button id="btn-c" style="background: #00b894;" onclick="checkFinal()">✅ 檢查</button>
+    </div>
+
+    <script>
+        const plank = document.getElementById('plank');
+        const fBlue = document.getElementById('f-blue');
+        const fRed = document.getElementById('f-red');
+        const win = document.getElementById('window');
+        let plankX = 0;
+        let quiz = { c: 0, e: 0 };
+
+        function init() {
+            plank.innerHTML = "";
+            for (let i = 0; i <= 100; i += 5) {
+                const u = document.createElement('div');
+                u.className = 'unit';
+                u.innerHTML = `<div class="tick"></div><div class="label">${i}</div>`;
+                plank.appendChild(u);
+            }
+            // 使用 ResizeObserver 確保寬度隨時精準
+            const observer = new ResizeObserver(syncWidths);
+            observer.observe(win);
+            syncWidths();
+        }
+
+        function syncWidths() {
+            const unit = document.querySelector('.unit');
+            if (!unit) return;
+            const w = unit.getBoundingClientRect().width;
+            fBlue.style.width = w + 'px';
+            fRed.style.width = w + 'px';
+        }
+
+        function setupDrag(el, type) {
+            let active = false, startX, initialPos;
+            const start = (e) => {
+                active = true;
+                startX = (e.type.includes('touch')) ? e.touches[0].clientX : e.clientX;
+                initialPos = (type === 'plank') ? plankX : el.offsetLeft;
+                e.stopPropagation();
+            };
+            const move = (e) => {
+                if (!active) return;
+                const curX = (e.type.includes('touch')) ? e.touches[0].clientX : e.clientX;
+                const dx = curX - startX;
+                if (type === 'plank') {
+                    plankX = initialPos + dx;
+                    plank.style.left = plankX + 'px';
+                } else {
+                    let newL = initialPos + dx;
+                    newL = Math.max(0, Math.min(win.offsetWidth - el.offsetWidth, newL));
+                    el.style.left = newL + 'px';
+                }
+            };
+            window.addEventListener('mousemove', move);
+            window.addEventListener('touchmove', move, {passive: false});
+            el.addEventListener('mousedown', start);
+            el.addEventListener('touchstart', start);
+            window.addEventListener('mouseup', () => active = false);
+            window.addEventListener('touchend', () => active = false);
+        }
+
+        function getVal(frame) {
+            const unitW = plank.offsetWidth / 20;
+            // 計算框框中心相對於底板 0 的位置
+            const centerInPlank = (frame.offsetLeft + (frame.offsetWidth / 2)) - plankX;
+            return Math.round(centerInPlank / unitW) * 5;
+        }
+
+        function newChainQuiz() {
+            const a = (Math.floor(Math.random() * 11) + 2) * 5; 
+            const b = (Math.floor(Math.random() * 7) + 2) * 5;  
+            const c = a + b;
+            const d = c + (Math.floor(Math.random() * ((100 - c)/5)) * 5) + 5;
+            const e = d - c;
+            quiz = { c, e };
+
+            document.getElementById('quiz-display').innerHTML = 
+                `${a} + ${b} = <span class="blue-box-txt">藍</span><br>` +
+                `${d} - <span class="blue-box-txt">藍</span> = <span class="red-box-txt">紅</span>`;
+            document.getElementById('msg').innerText = "操作藍框與紅框，最後系統會檢查紅框位置。";
+            document.getElementById('msg').style.color = "#636e72";
+        }
+
+        function checkFinal() {
+            const valRed = getVal(fRed);
+            if (valRed === quiz.e) {
+                spawnFeedback('O', '💖', 40);
+                document.getElementById('msg').innerText = `🎉 恭喜！紅框指在正確的 ${valRed}`;
+                document.getElementById('msg').style.color = "#00b894";
+            } else {
+                spawnFeedback('X', '😢', 20);
+                document.getElementById('msg').innerText = `❌ 紅框指向 ${valRed} 不對喔，再檢查一下！`;
+                document.getElementById('msg').style.color = "#d63031";
+            }
+        }
+
+        function spawnFeedback(type, char, count) {
+            const icon = document.getElementById(type === 'O' ? 'icon-o' : 'icon-x');
+            icon.classList.add('show');
+            setTimeout(() => icon.classList.remove('show'), 1500);
+
+            for(let i=0; i<count; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.innerText = char;
+                p.style.left = '50vw'; p.style.top = '50vh';
+                p.style.setProperty('--dx', (Math.random()*80-40)+'vw');
+                p.style.setProperty('--dy', (Math.random()*80-40)+'vh');
+                document.getElementById('feedback-layer').appendChild(p);
+                setTimeout(() => p.remove(), 1500);
+            }
+        }
+
+        init();
+        setupDrag(plank, 'plank');
+        setupDrag(fBlue, 'f');
+        setupDrag(fRed, 'f');
+        newChainQuiz();
+        // 初始化強制同步一次寬度
+        window.onload = syncWidths;
+    </script>
+</body>
+</html>
